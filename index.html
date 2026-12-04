@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INO-PRcell 방판 ERP & 재고·정산 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    }
+    /* 커스텀 스크롤바 스타일링 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-amber-200 selection:text-slate-900">
+  <!-- 토스트 알림 컨테이너 (alert() 대체용) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- 최상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+        <!-- 브랜드 & ERP 타이틀 -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 via-slate-800 to-amber-700 text-amber-200 flex items-center justify-center font-extrabold text-sm shadow-sm">
+              INO
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                  INO-PRcell 방판 ERP
+                </h1>
+                <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                  정가 330,000원 · 20,000세트
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                대리점(165,000원/50세트) · 총판 승급(3,300만→40% 132,000원) · 지사(총판5개→30% 99,000원) · 보너스(742,500원)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측 정책 뱃지 및 초기화 버튼 -->
+        <div class="flex items-center justify-between md:justify-end gap-2 sm:gap-3 flex-wrap">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>온라인 방어선: 297,000원 (10% DC 한도)</span>
+          </div>
+          <button
+            id="btn-reset-data"
+            type="button"
+            onclick="confirmResetDemo()"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 border border-slate-300 transition cursor-pointer"
+          >
+            샘플 데이터 초기화
+          </button>
+        </div>
+      </div>
+
+      <!-- 내비게이션 탭 -->
+      <nav class="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-0 pt-1" aria-label="메인 메뉴">
+        <button
+          type="button"
+          data-tab="dashboard"
+          onclick="switchTab('dashboard')"
+          class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+        >
+          📊 대시보드 & 재고
+        </button>
+        <button
+          type="button"
+          data-tab="org"
+          onclick="switchTab('org')"
+          class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+        >
+          🏢 조직 계보 관리
+        </button>
+        <button
+          type="button"
+          data-tab="orders"
+          onclick="switchTab('orders')"
+          class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+        >
+          📦 발주·출고 & 시리얼 추적
+        </button>
+        <button
+          type="button"
+          data-tab="commission"
+          onclick="switchTab('commission')"
+          class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 transition whitespace-nowrap cursor-pointer"
+        >
+          🧮 정산 & 장려금 시뮬레이터
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- ==================== 1. 대시보드 & 재고 탭 ==================== -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- 상단 4개 KPI 카드 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 총 보유 재고 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">초기 총 물량</span>
+            <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-slate-100 text-slate-700">3종 세트</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1.5">
+            <span id="kpi-total-stock" class="text-2xl sm:text-3xl font-extrabold text-slate-900">20,000</span>
+            <span class="text-sm font-semibold text-slate-500">세트</span>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">INO-PRcell NMN 부스터·세럼·크림</p>
+        </div>
+
+        <!-- 배정/출고 완료 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">출고·배정 물량</span>
+            <span id="kpi-shipped-rate" class="px-2 py-0.5 text-xs font-bold rounded-md bg-blue-50 text-blue-700">0.0%</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1.5">
+            <span id="kpi-shipped-sets" class="text-2xl sm:text-3xl font-extrabold text-blue-700">0</span>
+            <span class="text-sm font-semibold text-slate-500">세트</span>
+          </div>
+          <div class="mt-2.5 w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+            <div id="kpi-shipped-bar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 본사 잔여 재고 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">본사 잔여 재고</span>
+            <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-amber-50 text-amber-800">가용 물량</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1.5">
+            <span id="kpi-remaining-sets" class="text-2xl sm:text-3xl font-extrabold text-amber-700">20,000</span>
+            <span class="text-sm font-semibold text-slate-500">세트</span>
+          </div>
+          <p id="kpi-remaining-equiv" class="mt-2 text-xs text-slate-500">총판(200세트) 기준 약 100개 분량</p>
+        </div>
+
+        <!-- 누적 공급 매출 & 예상 장려금 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">누적 공급 매출액</span>
+            <span class="px-2 py-0.5 text-xs font-bold rounded-md bg-emerald-50 text-emerald-700">VAT 포함 기준</span>
+          </div>
+          <div class="mt-3 flex items-baseline gap-1">
+            <span id="kpi-gross-revenue" class="text-xl sm:text-2xl font-extrabold text-emerald-700">0원</span>
+          </div>
+          <p id="kpi-override-summary" class="mt-2 text-xs text-slate-500">하부 대리점 보너스 지급액: 0원</p>
+        </div>
+      </div>
+
+      <!-- 직급별 단가 정책 요약 + 온라인 가격 방어 가이드 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 직급별 단가 & 약정 기준 -->
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">직급별 출고가(매입가) 및 승급 특전</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                소비자가 330,000원 기준 · 대리점 50%(165,000원) → 총판 40%(132,000원) → 지사 30%(99,000원)
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="switchTab('orders')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer"
+            >
+              + 신규 발주 등록
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- 대리점 카드 -->
+            <div class="rounded-xl p-4 bg-slate-50 border border-slate-200 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-800">대리점 (50%)</span>
+                  <span class="text-xs font-semibold text-slate-500">50세트 / 825만</span>
+                </div>
+                <div class="mt-3 text-xl font-extrabold text-slate-900">165,000원<span class="text-xs font-normal text-slate-500"> / 세트</span></div>
+                <p class="text-xs text-slate-600 mt-1">초기 50세트 = <strong>8,250,000원</strong> (부가세 포함)</p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-slate-200/80 text-[11px] text-slate-600">
+                하부 대리점 발생 시 825,000원(10%)의 세금 10% 제외 <strong>742,500원</strong> 보너스
+              </div>
+            </div>
+
+            <!-- 총판 카드 -->
+            <div class="rounded-xl p-4 bg-amber-50/60 border border-amber-200 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-200 text-amber-900">총판 (40%)</span>
+                  <span class="text-xs font-semibold text-amber-800">누적 3,300만 원</span>
+                </div>
+                <div class="mt-3 text-xl font-extrabold text-slate-900">132,000원<span class="text-xs font-normal text-slate-600"> / 세트</span></div>
+                <p class="text-xs text-slate-700 mt-1">누적 3,300만 원 달성 후 출고분부터 <strong>정가 40%</strong> 적용</p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-amber-200/80 text-[11px] text-amber-800">
+                대리점 → 총판 승급 특전으로 단가 인하(200세트 기준 2,640만 원)
+              </div>
+            </div>
+
+            <!-- 지사 카드 -->
+            <div class="rounded-xl p-4 bg-indigo-50/60 border border-indigo-200 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-200 text-indigo-900">지사 (30%)</span>
+                  <span class="text-xs font-semibold text-indigo-800">총판 5개 달성</span>
+                </div>
+                <div class="mt-3 text-xl font-extrabold text-slate-900">99,000원<span class="text-xs font-normal text-slate-600"> / 세트</span></div>
+                <p class="text-xs text-slate-700 mt-1">총판 5개 달성 이후 출고분부터 <strong>정가 30%</strong> 적용</p>
+              </div>
+              <div class="mt-3 pt-3 border-t border-indigo-200/80 text-[11px] text-indigo-800">
+                지사 승급 매입 특전 적용(별도 추가 장려금 기준은 추후 확장 가능)
+              </div>
+            </div>
+          </div>
+
+          <!-- 직급별 물량 & 매출 현황 바 -->
+          <div class="pt-2 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800">직급별 출고 물량 비중</h3>
+            <div id="tier-breakdown-list" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- 온라인 가격 방어 & 운영 규칙 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">온라인 가격 방어 규칙</h2>
+              <span class="text-xs font-bold px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200">덤핑 차단</span>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              정가 330,000원 기준 공식 온라인 채널은 최대 10% 할인(297,000원 하한선)으로 제한해 오프라인 방판 마진을 보호하고, 시리얼 번호로 유출을 추적합니다.
+            </p>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500">공식 소비자가(정가 기준)</span>
+                <span id="rule-retail-price" class="font-bold text-slate-900">330,000원</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500">온라인 최대 할인 한도(10% DC)</span>
+                <span id="rule-online-min" class="font-bold text-emerald-700">297,000원</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-slate-500">출고가 구간 (지사30%·총판40%·대리점50%)</span>
+                <span class="font-bold text-amber-800">99,000 ~ 165,000원</span>
+              </div>
+              <div class="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-700">정가 기준 직급별 마진폭</span>
+                <span id="rule-margin-spread" class="font-extrabold text-blue-700">165,000 ~ 231,000원 / 세트</span>
+              </div>
+            </div>
+
+            <ul class="space-y-2 text-xs text-slate-600">
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-600 font-bold">✓</span>
+                <span>출고 세트/박스별 고유 시리얼 번호 부여로 온라인 무단 판매 역추적</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-600 font-bold">✓</span>
+                <span>하부 대리점(8,250,000원) 발생 시 825,000원(10%)의 세금 10% 제외 742,500원 지급</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-amber-600 font-bold">!</span>
+                <span id="alert-dumping-count">현재 주의/회수 대상 표기 건수: 0건</span>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onclick="switchTab('commission')"
+            class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 transition cursor-pointer shadow-sm"
+          >
+            20,000세트 소진·보너스 시뮬레이터 열기 →
+          </button>
+        </div>
+      </div>
+
+      <!-- 최근 출고·시리얼 내역 미리보기 -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">최근 발주 및 시리얼 배정 내역</h2>
+            <p class="text-xs text-slate-500">가장 최근 등록된 5건의 물량 출고 및 비표(시리얼) 구간입니다.</p>
+          </div>
+          <button
+            type="button"
+            onclick="switchTab('orders')"
+            class="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
+          >
+            전체 내역 및 추적 보기 →
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/70">
+                <th class="py-2.5 px-3 font-semibold rounded-tl-lg">발주일</th>
+                <th class="py-2.5 px-3 font-semibold">수령 조직</th>
+                <th class="py-2.5 px-3 font-semibold">직급</th>
+                <th class="py-2.5 px-3 font-semibold text-right">수량</th>
+                <th class="py-2.5 px-3 font-semibold text-right">공급금액</th>
+                <th class="py-2.5 px-3 font-semibold">시리얼/비표 구간</th>
+                <th class="py-2.5 px-3 font-semibold rounded-tr-lg">상태</th>
+              </tr>
+            </thead>
+            <tbody id="dashboard-recent-orders" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 조직 계보 관리 탭 ==================== -->
+    <section id="tab-org" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 좌측: 신규 조직(지사/총판/대리점) 등록 폼 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm h-fit space-y-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">신규 조직 등록</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              지사(총판 5개 → 30% 99,000원) · 총판(누적 3,300만 → 40% 132,000원) · 대리점(50세트 825만 → 165,000원)
+            </p>
+          </div>
+
+          <!-- 누적 3,300만 원 승급 집계 기준 토글 -->
+          <div class="rounded-xl bg-amber-50/70 border border-amber-200 p-3 space-y-1.5">
+            <label for="promo-basis-mode" class="block text-[11px] font-bold text-amber-950">
+              총판 승급(누적 3,300만 원) 집계 기준
+            </label>
+            <select
+              id="promo-basis-mode"
+              onchange="changePromoBasisMode(this.value)"
+              class="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="SELF_AND_DOWNLINE">본인 매입 + 하위 대리점/총판 실적 합산</option>
+              <option value="SELF_ONLY">본인 직매입 누적액만 집계</option>
+            </select>
+          </div>
+
+          <form id="form-add-org" onsubmit="handleAddOrg(event)" class="space-y-3.5">
+            <div>
+              <label for="org-role" class="block text-xs font-semibold text-slate-700 mb-1">직급 구분</label>
+              <select
+                id="org-role"
+                onchange="updateOrgFormFields()"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              >
+                <option value="BRANCH">지사 (총판 5개 달성 시 30% / 99,000원)</option>
+                <option value="WHOLESALER">총판 (누적 3,300만 원 달성 시 40% / 132,000원)</option>
+                <option value="DEALERSHIP" selected>대리점 (50세트 · 8,250,000원 · 165,000원)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="org-name" class="block text-xs font-semibold text-slate-700 mb-1">조직명 / 대표자명</label>
+              <input
+                id="org-name"
+                type="text"
+                required
+                placeholder="예: 과천중앙대리점 (김수진)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <!-- 상위 지사 선택 (총판일 때 노출) -->
+            <div id="wrap-parent-branch" class="hidden">
+              <label for="org-parent-branch" class="block text-xs font-semibold text-slate-700 mb-1">소속 지사</label>
+              <select
+                id="org-parent-branch"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              ></select>
+            </div>
+
+            <!-- 상위 대리점/총판 선택 (대리점일 때 노출) -->
+            <div id="wrap-parent-wholesaler">
+              <label for="org-parent-wholesaler" class="block text-xs font-semibold text-slate-700 mb-1">
+                상위 추천/소속 조직 (하부 대리점 보너스 대상)
+              </label>
+              <select
+                id="org-parent-wholesaler"
+                onchange="toggleDownlineBonusNotice()"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              ></select>
+            </div>
+
+            <!-- 하부 대리점 8,250,000원 초기 발주 및 742,500원 보너스 자동 반영 옵션 -->
+            <div id="wrap-dealer-bonus-option" class="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 space-y-2">
+              <label class="flex items-start gap-2 text-xs text-slate-800 cursor-pointer">
+                <input
+                  id="org-auto-initial-order"
+                  type="checkbox"
+                  checked
+                  class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>
+                  대리점 초기 <strong>50세트(8,250,000원)</strong> 출고 및 시리얼 자동 배정
+                </span>
+              </label>
+              <p class="text-[11px] text-emerald-900 font-medium pl-5">
+                상위 대리점 보너스: 825,000원(10%) − 세금 10%(82,500원) = <strong>742,500원</strong> 자동 적립
+              </p>
+            </div>
+
+            <div>
+              <label for="org-region" class="block text-xs font-semibold text-slate-700 mb-1">활동 권역</label>
+              <input
+                id="org-region"
+                type="text"
+                placeholder="예: 경기 과천·안양"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white transition cursor-pointer"
+            >
+              조직 계보에 추가
+            </button>
+          </form>
+        </div>
+
+        <!-- 우측: 계보 트리 & 지사 5개 총판 달성 현황 -->
+        <div class="lg:col-span-2 space-y-5">
+          <!-- 지사 요약 카드 리스트 -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold text-slate-900">본사 → 지사 → 총판 → 대리점 조직도</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  지사는 <strong>총판 5개</strong> 확보를 기준 요건으로 하며, 각 총판 산하 대리점 및 누적 물량을 표시합니다.
+                </p>
+              </div>
+              <div id="org-counts-badge" class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg"></div>
+            </div>
+
+            <div id="org-tree-container" class="space-y-4"></div>
+          </div>
+
+          <!-- 직속/미배정 또는 전체 총판·대리점 빠른 조회 테이블 -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">전체 조직 목록 및 누적 매입 요약</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/70">
+                    <th class="py-2.5 px-3 font-semibold">직급</th>
+                    <th class="py-2.5 px-3 font-semibold">조직명</th>
+                    <th class="py-2.5 px-3 font-semibold">상위 소속</th>
+                    <th class="py-2.5 px-3 font-semibold">권역</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">누적 수량</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">누적 공급액</th>
+                    <th class="py-2.5 px-3 font-semibold text-center">관리</th>
+                  </tr>
+                </thead>
+                <tbody id="org-flat-table" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 발주·출고 & 시리얼 추적 탭 ==================== -->
+    <section id="tab-orders" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 좌측: 신규 발주 & 시리얼 배정 등록 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm h-fit space-y-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">신규 발주 및 비표(시리얼) 생성</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              발주 등록 시 20,000세트 재고가 차감되고 고유 시리얼 번호 구간이 자동 부여됩니다.
+            </p>
+          </div>
+
+          <form id="form-create-order" onsubmit="handleCreateOrder(event)" class="space-y-3.5">
+            <div>
+              <label for="order-org" class="block text-xs font-semibold text-slate-700 mb-1">발주 대상 조직</label>
+              <select
+                id="order-org"
+                onchange="applyTierPresetFromOrg()"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              ></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="order-tier-preset" class="block text-xs font-semibold text-slate-700 mb-1">약정 프리셋</label>
+                <select
+                  id="order-tier-preset"
+                  onchange="applyPresetValues()"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                >
+                  <option value="WHOLESALER" selected>총판 (200세트)</option>
+                  <option value="DEALERSHIP">대리점 (50세트)</option>
+                  <option value="CUSTOM">직접 입력</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="order-qty" class="block text-xs font-semibold text-slate-700 mb-1">출고 세트 수</label>
+                <input
+                  id="order-qty"
+                  type="number"
+                  min="1"
+                  max="20000"
+                  value="200"
+                  required
+                  oninput="updateOrderAmountPreview()"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="order-unit-price" class="block text-xs font-semibold text-slate-700 mb-1">세트당 공급단가 (원)</label>
+              <input
+                id="order-unit-price"
+                type="number"
+                min="10000"
+                step="1000"
+                value="165000"
+                required
+                oninput="updateOrderAmountPreview()"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <div>
+              <label for="order-memo" class="block text-xs font-semibold text-slate-700 mb-1">비고 / 로트 메모</label>
+              <input
+                id="order-memo"
+                type="text"
+                placeholder="예: 1차 정기 출고 · 방판 시연 세트 포함"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+
+            <!-- 예상 금액 & 시리얼 미리보기 -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">총 공급금액</span>
+                <span id="preview-order-total" class="text-sm font-extrabold text-slate-900">33,000,000원</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">부여 예정 시리얼</span>
+                <span id="preview-serial-range" class="font-mono font-semibold text-indigo-700">INP-2026-0001 ~ 0200</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">출고 후 잔여 재고</span>
+                <span id="preview-after-stock" class="font-semibold text-slate-700">0세트</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-2.5 px-4 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 transition cursor-pointer shadow-sm"
+            >
+              발주 확정 및 재고 차감
+            </button>
+          </form>
+        </div>
+
+        <!-- 우측: 시리얼/비표 역추적 검색 및 출고 장부 -->
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">출고 장부 및 시리얼(비표) 역추적</h2>
+              <p class="text-xs text-slate-500 mt-0.5">
+                온라인 덤핑 발견 시 제품 비표(시리얼 번호)나 조직명을 검색해 출처 조직을 즉시 확인하세요.
+              </p>
+            </div>
+          </div>
+
+          <!-- 검색 & 상태 필터 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input
+              id="order-search-input"
+              type="text"
+              oninput="renderOrdersTable()"
+              placeholder="시리얼 번호(예: 0050) 또는 조직명 검색"
+              class="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+            <select
+              id="order-status-filter"
+              onchange="renderOrdersTable()"
+              class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              <option value="ALL">전체 상태</option>
+              <option value="정상출고">정상출고</option>
+              <option value="온라인유통주의">온라인유통주의</option>
+              <option value="회수검토">회수검토</option>
+            </select>
+          </div>
+
+          <!-- 주문/시리얼 테이블 -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/70">
+                  <th class="py-2.5 px-3 font-semibold">발주일</th>
+                  <th class="py-2.5 px-3 font-semibold">수령 조직</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">수량</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">공급금액</th>
+                  <th class="py-2.5 px-3 font-semibold">시리얼 구간</th>
+                  <th class="py-2.5 px-3 font-semibold">상태</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">조치</th>
+                </tr>
+              </thead>
+              <tbody id="orders-full-table" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. 정산 & 장려금 시뮬레이터 탭 ==================== -->
+    <section id="tab-commission" class="tab-panel hidden space-y-6">
+      <!-- 파라미터 설정 카드 -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">정산 · 보너스 및 20,000세트 소진 시뮬레이터</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              정가 330,000원 기준 · 대리점 165,000원(50%) · 총판 132,000원(40%, 누적 3,300만) · 지사 99,000원(30%, 총판 5개) · 하부 대리점 보너스 742,500원
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="resetSimParams()"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer self-start sm:self-auto"
+          >
+            기본값 복원
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label for="sim-retail-price" class="block text-xs font-semibold text-slate-700 mb-1">기준 소비자가(정가, 원)</label>
+            <input
+              id="sim-retail-price"
+              type="number"
+              min="100000"
+              step="10000"
+              value="330000"
+              oninput="renderCommissionSim()"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          <div>
+            <label for="sim-wholesaler-rate" class="block text-xs font-semibold text-slate-700 mb-1">총판 출고가율(정가의 %)</label>
+            <input
+              id="sim-wholesaler-rate"
+              type="number"
+              min="10"
+              max="80"
+              step="1"
+              value="40"
+              oninput="renderCommissionSim()"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          <div>
+            <label for="sim-branch-rate" class="block text-xs font-semibold text-slate-700 mb-1">지사 출고가율(정가의 %)</label>
+            <input
+              id="sim-branch-rate"
+              type="number"
+              min="10"
+              max="80"
+              step="1"
+              value="30"
+              oninput="renderCommissionSim()"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          <div>
+            <label for="sim-bonus-net" class="block text-xs font-semibold text-slate-700 mb-1">하부 대리점 실지급 보너스(원)</label>
+            <input
+              id="sim-bonus-net"
+              type="number"
+              min="0"
+              step="500"
+              value="742500"
+              oninput="renderCommissionSim()"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- 현재 누적 실적 정산 vs 20,000세트 완판 시뮬레이션 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- 현재 실제 발주 기준 정산 요약 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">현재 누적 발주 및 보너스 정산</h3>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">실시간 데이터</span>
+          </div>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">누적 출고 물량</span>
+              <span id="sim-actual-sets" class="font-bold text-slate-900">0세트</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">누적 본사 공급매출(VAT 포함)</span>
+              <span id="sim-actual-gross" class="font-bold text-slate-900">0원</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">하부 대리점 보너스 지급 합계(세금10%공제)</span>
+              <span id="sim-actual-bonus" class="font-semibold text-emerald-700">0원</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">현재 적용 단가(대리점/총판/지사)</span>
+              <span id="sim-active-prices" class="font-semibold text-slate-800">165,000 / 132,000 / 99,000원</span>
+            </div>
+            <div class="flex justify-between py-2.5 bg-slate-50 px-3 rounded-xl">
+              <span class="font-bold text-slate-900">보너스 차감 후 본사 집계액</span>
+              <span id="sim-actual-net" class="font-extrabold text-blue-800">0원</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 20,000세트 전량 소진 시뮬레이션 -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">20,000세트 완판 시뮬레이션</h3>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">전체 재고 기준</span>
+          </div>
+
+          <div class="space-y-2.5 text-sm">
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">정가(330,000원) 기준 총 소비자가 규모</span>
+              <span id="sim-full-msrp" class="font-bold text-slate-900">6,600,000,000원</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">대리점 단가(50% · 165,000원) 전량 기준</span>
+              <span id="sim-full-dealer" class="font-semibold text-slate-800">3,300,000,000원</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">총판 단가(40% · 132,000원) 전량 기준</span>
+              <span id="sim-full-wholesaler" class="font-semibold text-amber-800">2,640,000,000원</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-slate-100">
+              <span class="text-slate-600">지사 단가(30% · 99,000원) 전량 기준</span>
+              <span id="sim-full-branch" class="font-semibold text-indigo-800">1,980,000,000원</span>
+            </div>
+            <div class="flex justify-between py-2.5 bg-slate-900 text-white px-3 rounded-xl">
+              <span class="font-bold">총판(200세트) / 지사(5총판) 환산</span>
+              <span id="sim-full-equiv" class="font-extrabold text-amber-300">100총판 · 20지사</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 조직별 승급 진척도 및 보너스 정산 원장 -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
+        <h3 class="text-base font-bold text-slate-900">조직별 누적 실적 · 승급 단가 · 하부 대리점 보너스 원장</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 bg-slate-50/70">
+                <th class="py-2.5 px-3 font-semibold">조직명</th>
+                <th class="py-2.5 px-3 font-semibold">현재 직급 / 적용 단가</th>
+                <th class="py-2.5 px-3 font-semibold text-right">누적 세트</th>
+                <th class="py-2.5 px-3 font-semibold text-right">승급 집계액</th>
+                <th class="py-2.5 px-3 font-semibold text-center">하부 대리점 수</th>
+                <th class="py-2.5 px-3 font-semibold text-right">대리점 보너스 실지급</th>
+              </tr>
+            </thead>
+            <tbody id="commission-ledger-table" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 상수 및 확정 비즈니스 로직 기준
+    // =========================================================================
+    const TOTAL_INITIAL_STOCK = 20000;
+    const BASE_MSRP = 330000;             // 소비자가(정가) 330,000원
+    const DEALER_UNIT_PRICE = 165000;     // 대리점 기본 출고가(정가의 50%)
+    const DEALER_INITIAL_SETS = 50;       // 대리점 초기 50세트
+    const DEALER_INITIAL_AMOUNT = 8250000;// 165,000원 * 50세트 = 8,250,000원 (VAT 포함)
+
+    const PROMO_WHOLESALER_THRESHOLD = 33000000; // 누적 3,300만 원 달성 시 총판 승급
+    const WHOLESALER_MSRP_RATIO = 0.40;          // 총판 승급 후 정가 40% 출고 = 132,000원
+    const BRANCH_REQUIRED_WHOLESALERS = 5;       // 총판 5개 달성 시 지사 승급
+    const BRANCH_MSRP_RATIO = 0.30;              // 지사 승급 후 정가 30% 출고 = 99,000원
+
+    const DOWNLINE_BONUS_GROSS = 825000; // 하부 대리점 8,250,000원의 10% = 825,000원
+    const DOWNLINE_TAX_RATE = 0.10;      // 보너스 금액에서만 세금 10% 공제
+    const DOWNLINE_BONUS_NET = 742500;   // 825,000원 * (1 - 0.10) = 742,500원
+
+    const ONLINE_MAX_DISCOUNT_RATE = 0.10; // 온라인 최대 10% 할인 한도 -> 297,000원 하한선
+
+    const STORAGE_KEY = 'ino_prcell_erp_state_v2';
+
+    function createDefaultState() {
+      return {
+        activeTab: 'dashboard',
+        promoBasisMode: 'SELF_AND_DOWNLINE', // 'SELF_AND_DOWNLINE' | 'SELF_ONLY'
+        retailPrice: BASE_MSRP,
+        wholesalerRatioPct: 40,
+        branchRatioPct: 30,
+        bonusNetAmount: DOWNLINE_BONUS_NET,
+        branches: [
+          { id: 'BR-01', name: '수도권지사 (박민수)', region: '서울·경기' }
+        ],
+        wholesalers: [
+          { id: 'WS-01', branchId: 'BR-01', sponsorId: null, name: '과천총판 (김수진)', region: '과천·안양' },
+          { id: 'WS-02', branchId: 'BR-01', sponsorId: null, name: '강남총판 (이준호)', region: '강남·서초' }
+        ],
+        dealerships: [
+          { id: 'DL-01', parentId: 'WS-01', parentType: 'WHOLESALER', name: '별양대리점 (윤아름)', region: '과천 별양동' },
+          { id: 'DL-02', parentId: 'DL-01', parentType: 'DEALERSHIP', name: '부림하부대리점 (강민규)', region: '과천 부림동' },
+          { id: 'DL-03', parentId: 'WS-02', parentType: 'WHOLESALER', name: '청담대리점 (서다혜)', region: '서울 청담동' }
+        ],
+        orders: [
+          {
+            id: 'ORD-101',
+            date: '2026-12-01',
+            orgId: 'WS-01',
+            orgName: '과천총판 (김수진)',
+            role: 'WHOLESALER',
+            sets: 250,
+            unitPrice: 132000,
+            totalAmount: 33000000,
+            serialStart: 1,
+            serialEnd: 250,
+            status: '정상출고',
+            memo: '누적 3,300만 원 달성 총판 40%(132,000원) 출고'
+          },
+          {
+            id: 'ORD-102',
+            date: '2026-12-02',
+            orgId: 'DL-01',
+            orgName: '별양대리점 (윤아름)',
+            role: 'DEALERSHIP',
+            sets: 50,
+            unitPrice: 165000,
+            totalAmount: 8250000,
+            serialStart: 251,
+            serialEnd: 300,
+            status: '정상출고',
+            memo: '대리점 초기 50세트(8,250,000원, VAT 포함)'
+          },
+          {
+            id: 'ORD-103',
+            date: '2026-12-03',
+            orgId: 'DL-02',
+            orgName: '부림하부대리점 (강민규)',
+            role: 'DEALERSHIP',
+            sets: 50,
+            unitPrice: 165000,
+            totalAmount: 8250000,
+            serialStart: 301,
+            serialEnd: 350,
+            status: '정상출고',
+            memo: '하부 대리점 생성 → 별양대리점 보너스 742,500원 발생'
+          }
+        ]
+      };
+    }
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        return { ...createDefaultState(), ...parsed };
+      } catch (err) {
+        console.error('상태 로드 실패, 기본값 사용:', err);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (err) {
+        console.error('상태 저장 실패:', err);
+      }
+    }
+
+    // =========================================================================
+    // 2. 유틸리티 및 알림(Toast) 함수
+    // =========================================================================
+    function formatKRW(num) {
+      const n = Math.round(Number(num) || 0);
+      return n.toLocaleString('ko-KR') + '원';
+    }
+
+    function formatSets(num) {
+      const n = Math.round(Number(num) || 0);
+      return n.toLocaleString('ko-KR') + '세트';
+    }
+
+    function formatSerialRange(start, end) {
+      const s = String(start).padStart(4, '0');
+      const e = String(end).padStart(4, '0');
+      return `INP-2026-${s} ~ ${e}`;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colorMap = {
+        success: 'bg-emerald-900 text-emerald-50 border-emerald-700',
+        warning: 'bg-amber-900 text-amber-50 border-amber-700',
+        error: 'bg-rose-900 text-rose-50 border-rose-700',
+        info: 'bg-slate-900 text-slate-50 border-slate-700'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 ${colorMap[type] || colorMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    function confirmResetDemo() {
+      appState = createDefaultState();
+      saveState();
+      syncSimInputsFromState();
+      renderAll();
+      showToast('확정 기준(정가 330,000원 · 20,000세트) 샘플 데이터로 초기화되었습니다.', 'success');
+    }
+
+    // =========================================================================
+    // 3. 탭 전환 및 승급/단가 판정 로직
+    // =========================================================================
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      saveState();
+
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.add('hidden');
+      });
+      const targetPanel = document.getElementById(`tab-${tabName}`);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-amber-600', isActive);
+        btn.classList.toggle('text-slate-950', isActive);
+        btn.classList.toggle('bg-amber-50/60', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+        btn.classList.toggle('text-slate-500', !isActive);
+      });
+
+      if (tabName === 'orders') {
+        populateOrderOrgSelect();
+        updateOrderAmountPreview();
+      } else if (tabName === 'org') {
+        populateOrgParentSelects();
+        toggleDownlineBonusNotice();
+      } else if (tabName === 'commission') {
+        renderCommissionSim();
+      }
+    }
+
+    function getPriceTable() {
+      const retail = Math.max(0, Number(appState.retailPrice) || BASE_MSRP);
+      const wRatio = (Number(appState.wholesalerRatioPct) || 40) / 100;
+      const bRatio = (Number(appState.branchRatioPct) || 30) / 100;
+      return {
+        retail,
+        dealerPrice: DEALER_UNIT_PRICE,
+        wholesalerPrice: Math.round(retail * wRatio),
+        branchPrice: Math.round(retail * bRatio),
+        bonusNet: Math.max(0, Number(appState.bonusNetAmount) || DOWNLINE_BONUS_NET)
+      };
+    }
+
+    function getDirectOrgStats(orgId) {
+      let sets = 0;
+      let amount = 0;
+      appState.orders.forEach((o) => {
+        if (o.orgId === orgId) {
+          sets += Number(o.sets || 0);
+          amount += Number(o.totalAmount || 0);
+        }
+      });
+      return { sets, amount };
+    }
+
+    // 조직별 현재 유효 직급(DEALERSHIP / WHOLESALER / BRANCH) 및 적용 출고가 계산
+    function evaluateOrgEffectiveStatus(orgId, baseRole) {
+      const prices = getPriceTable();
+      const direct = getDirectOrgStats(orgId);
+
+      // 하위 대리점 목록 및 실적 집계
+      const directChildDealers = appState.dealerships.filter((d) => d.parentId === orgId);
+      const downlineDealerCount = directChildDealers.length;
+      const netBonusEarned = downlineDealerCount * prices.bonusNet;
+
+      let cumulativeAmount = direct.amount;
+      let cumulativeSets = direct.sets;
+
+      if (appState.promoBasisMode === 'SELF_AND_DOWNLINE') {
+        directChildDealers.forEach((dl) => {
+          const dlStat = getDirectOrgStats(dl.id);
+          cumulativeAmount += dlStat.amount;
+          cumulativeSets += dlStat.sets;
+        });
+      }
+
+      // 지사 소속 총판 수(지사 역할일 때)
+      const linkedWholesalersCount =
+        baseRole === 'BRANCH'
+          ? appState.wholesalers.filter((w) => w.branchId === orgId).length
+          : 0;
+
+      let effectiveRole = baseRole;
+      let unitPrice = prices.dealerPrice;
+      let rankLabel = '대리점 (50%)';
+
+      if (baseRole === 'BRANCH') {
+        if (linkedWholesalersCount >= BRANCH_REQUIRED_WHOLESALERS) {
+          effectiveRole = 'BRANCH';
+          unitPrice = prices.branchPrice;
+          rankLabel = '지사 (30% 특전)';
+        } else {
+          // 총판 5개 미달 시에도 누적 3,300만 원 이상이면 총판 단가(40%) 적용, 아니면 대리점 단가
+          if (cumulativeAmount >= PROMO_WHOLESALER_THRESHOLD) {
+            unitPrice = prices.wholesalerPrice;
+            rankLabel = `지사준비 · 총판단가(40%)`;
+          } else {
+            unitPrice = prices.dealerPrice;
+            rankLabel = `지사준비 · 대리점단가(50%)`;
+          }
+        }
+      } else if (baseRole === 'WHOLESALER') {
+        if (cumulativeAmount >= PROMO_WHOLESALER_THRESHOLD) {
+          effectiveRole = 'WHOLESALER';
+          unitPrice = prices.wholesalerPrice;
+          rankLabel = '총판 승급 (40% 특전)';
+        } else {
+          unitPrice = prices.dealerPrice;
+          rankLabel = '총판 준비 (대리점 50%)';
+        }
+      } else {
+        // DEALERSHIP: 누적 3,300만 원 달성 시 총판 승급(40% 단가)
+        if (cumulativeAmount >= PROMO_WHOLESALER_THRESHOLD) {
+          effectiveRole = 'WHOLESALER';
+          unitPrice = prices.wholesalerPrice;
+          rankLabel = '총판 승급 달성 (40%)';
+        } else {
+          effectiveRole = 'DEALERSHIP';
+          unitPrice = prices.dealerPrice;
+          rankLabel = '대리점 (50%)';
+        }
+      }
+
+      return {
+        orgId,
+        baseRole,
+        effectiveRole,
+        rankLabel,
+        unitPrice,
+        directSets: direct.sets,
+        directAmount: direct.amount,
+        cumulativeSets,
+        cumulativeAmount,
+        downlineDealerCount,
+        netBonusEarned,
+        linkedWholesalersCount
+      };
+    }
+
+    function computeMetrics() {
+      const prices = getPriceTable();
+      const shippedSets = appState.orders.reduce((sum, o) => sum + Number(o.sets || 0), 0);
+      const remainingSets = Math.max(0, TOTAL_INITIAL_STOCK - shippedSets);
+      const grossRevenue = appState.orders.reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+      const shippedRate = TOTAL_INITIAL_STOCK > 0 ? (shippedSets / TOTAL_INITIAL_STOCK) * 100 : 0;
+
+      const tierSets = { BRANCH: 0, WHOLESALER: 0, DEALERSHIP: 0 };
+      const tierRevenue = { BRANCH: 0, WHOLESALER: 0, DEALERSHIP: 0 };
+
+      appState.orders.forEach((o) => {
+        const r = o.role || 'DEALERSHIP';
+        tierSets[r] = (tierSets[r] || 0) + Number(o.sets || 0);
+        tierRevenue[r] = (tierRevenue[r] || 0) + Number(o.totalAmount || 0);
+      });
+
+      const totalDownlineDealers = appState.dealerships.filter((d) => Boolean(d.parentId)).length;
+      const totalBonusNet = totalDownlineDealers * prices.bonusNet;
+
+      const maxSerial = appState.orders.reduce((max, o) => Math.max(max, Number(o.serialEnd || 0)), 0);
+      const nextSerialStart = maxSerial + 1;
+
+      const alertCount = appState.orders.filter(
+        (o) => o.status === '온라인유통주의' || o.status === '회수검토'
+      ).length;
+
+      return {
+        shippedSets,
+        remainingSets,
+        grossRevenue,
+        shippedRate,
+        tierSets,
+        tierRevenue,
+        totalDownlineDealers,
+        totalBonusNet,
+        nextSerialStart,
+        alertCount
+      };
+    }
+
+    // =========================================================================
+    // 4. 대시보드 렌더링
+    // =========================================================================
+    function renderDashboard() {
+      const m = computeMetrics();
+      const prices = getPriceTable();
+
+      document.getElementById('kpi-total-stock').textContent = TOTAL_INITIAL_STOCK.toLocaleString('ko-KR');
+      document.getElementById('kpi-shipped-sets').textContent = m.shippedSets.toLocaleString('ko-KR');
+      document.getElementById('kpi-shipped-rate').textContent = `${m.shippedRate.toFixed(1)}%`;
+      document.getElementById('kpi-shipped-bar').style.width = `${Math.min(100, m.shippedRate)}%`;
+
+      document.getElementById('kpi-remaining-sets').textContent = m.remainingSets.toLocaleString('ko-KR');
+      const equivWholesalers = Math.floor(m.remainingSets / 200);
+      document.getElementById('kpi-remaining-equiv').textContent =
+        `200세트 기준 약 ${equivWholesalers.toLocaleString('ko-KR')}개 분량`;
+
+      document.getElementById('kpi-gross-revenue').textContent = formatKRW(m.grossRevenue);
+      document.getElementById('kpi-override-summary').textContent =
+        `하부 대리점 보너스(${m.totalDownlineDealers}건): ${formatKRW(m.totalBonusNet)}`;
+
+      const onlineMin = Math.round(prices.retail * (1 - ONLINE_MAX_DISCOUNT_RATE));
+      const minMargin = onlineMin - prices.dealerPrice;
+      const maxMargin = prices.retail - prices.branchPrice;
+
+      document.getElementById('rule-retail-price').textContent = formatKRW(prices.retail);
+      document.getElementById('rule-online-min').textContent = formatKRW(onlineMin);
+      document.getElementById('rule-margin-spread').textContent =
+        `${formatKRW(minMargin)} ~ ${formatKRW(maxMargin)} / 세트`;
+
+      document.getElementById('alert-dumping-count').textContent =
+        `현재 '온라인유통주의 / 회수검토' 표기 건수: ${m.alertCount}건`;
+
+      const breakdownEl = document.getElementById('tier-breakdown-list');
+      const tiersInfo = [
+        { key: 'DEALERSHIP', label: '대리점 출고 (165,000원 / 50%)', barClass: 'bg-blue-500' },
+        { key: 'WHOLESALER', label: '총판 출고 (132,000원 / 40%)', barClass: 'bg-amber-500' },
+        { key: 'BRANCH', label: '지사 출고 (99,000원 / 30%)', barClass: 'bg-indigo-500' }
+      ];
+
+      breakdownEl.innerHTML = tiersInfo
+        .map((t) => {
+          const sets = m.tierSets[t.key] || 0;
+          const rev = m.tierRevenue[t.key] || 0;
+          const pct = m.shippedSets > 0 ? (sets / m.shippedSets) * 100 : 0;
+          return `
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-semibold text-slate-700">${t.label}</span>
+                <span class="text-slate-600">${formatSets(sets)} (${formatKRW(rev)}) · ${pct.toFixed(1)}%</span>
+              </div>
+              <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="${t.barClass} h-2 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const recentBody = document.getElementById('dashboard-recent-orders');
+      const recent = [...appState.orders].slice(-5).reverse();
+      if (recent.length === 0) {
+        recentBody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-6 text-center text-slate-400">등록된 발주 내역이 없습니다.</td>
+          </tr>
+        `;
+      } else {
+        recentBody.innerHTML = recent
+          .map(
+            (o) => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${o.date}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-900">${o.orgName}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${roleBadgeHtml(o.role)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold">${formatSets(o.sets)}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${formatKRW(o.totalAmount)}</td>
+            <td class="py-2.5 px-3 font-mono text-xs text-indigo-700 whitespace-nowrap">${formatSerialRange(o.serialStart, o.serialEnd)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap">${statusBadgeHtml(o.status)}</td>
+          </tr>
+        `
+          )
+          .join('');
+      }
+    }
+
+    function roleBadgeHtml(role) {
+      if (role === 'BRANCH') {
+        return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">지사(30%)</span>`;
+      }
+      if (role === 'WHOLESALER') {
+        return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900">총판(40%)</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">대리점(50%)</span>`;
+    }
+
+    function statusBadgeHtml(status) {
+      if (status === '회수검토') {
+        return `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-200">회수검토</span>`;
+      }
+      if (status === '온라인유통주의') {
+        return `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">온라인유통주의</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">정상출고</span>`;
+    }
+
+    // =========================================================================
+    // 5. 조직 계보 관리 렌더링 & 추가/삭제
+    // =========================================================================
+    function changePromoBasisMode(mode) {
+      appState.promoBasisMode = mode;
+      saveState();
+      renderAll();
+      showToast(
+        mode === 'SELF_AND_DOWNLINE'
+          ? '총판 승급(3,300만 원) 집계 기준: 본인 + 하위 실적 합산'
+          : '총판 승급(3,300만 원) 집계 기준: 본인 직매입만 집계',
+        'info'
+      );
+    }
+
+    function updateOrgFormFields() {
+      const role = document.getElementById('org-role').value;
+      document.getElementById('wrap-parent-branch').classList.toggle('hidden', role !== 'WHOLESALER');
+      document.getElementById('wrap-parent-wholesaler').classList.toggle('hidden', role !== 'DEALERSHIP');
+      document.getElementById('wrap-dealer-bonus-option').classList.toggle('hidden', role !== 'DEALERSHIP');
+      populateOrgParentSelects();
+      toggleDownlineBonusNotice();
+    }
+
+    function toggleDownlineBonusNotice() {
+      const role = document.getElementById('org-role').value;
+      const bonusBox = document.getElementById('wrap-dealer-bonus-option');
+      if (role !== 'DEALERSHIP') {
+        bonusBox.classList.add('hidden');
+        return;
+      }
+      bonusBox.classList.remove('hidden');
+    }
+
+    function populateOrgParentSelects() {
+      const branchSelect = document.getElementById('org-parent-branch');
+      const parentSelect = document.getElementById('org-parent-wholesaler');
+
+      branchSelect.innerHTML =
+        `<option value="">미배정 (지사 소속 대기 총판)</option>` +
+        appState.branches.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
+
+      const parentOptions = [];
+      appState.dealerships.forEach((d) => {
+        parentOptions.push(`<option value="DEALERSHIP|${d.id}|${d.name}">[대리점] ${d.name} (보너스 대상)</option>`);
+      });
+      appState.wholesalers.forEach((w) => {
+        parentOptions.push(`<option value="WHOLESALER|${w.id}|${w.name}">[총판] ${w.name}</option>`);
+      });
+      parentSelect.innerHTML = `<option value="">상위 지정 없음</option>` + parentOptions.join('');
+    }
+
+    function handleAddOrg(e) {
+      e.preventDefault();
+      try {
+        const role = document.getElementById('org-role').value;
+        const name = document.getElementById('org-name').value.trim();
+        const region = document.getElementById('org-region').value.trim() || '권역 미지정';
+
+        if (!name) {
+          showToast('조직명 또는 대표자명을 입력해주세요.', 'error');
+          return;
+        }
+
+        if (role === 'BRANCH') {
+          const newId = 'BR-' + String(Date.now()).slice(-4);
+          appState.branches.push({ id: newId, name, region });
+          showToast(`지사 '${name}' 등록 완료(총판 5개 달성 시 30% / 99,000원 적용).`, 'success');
+        } else if (role === 'WHOLESALER') {
+          const branchId = document.getElementById('org-parent-branch').value || null;
+          const newId = 'WS-' + String(Date.now()).slice(-4);
+          appState.wholesalers.push({ id: newId, branchId, name, region });
+          showToast(`총판 '${name}' 등록 완료(누적 3,300만 원 달성 시 40% / 132,000원 적용).`, 'success');
+        } else if (role === 'DEALERSHIP') {
+          const parentRaw = document.getElementById('org-parent-wholesaler').value || '';
+          const [parentType, parentId, parentName] = parentRaw ? parentRaw.split('|') : [null, null, ''];
+          const createInitialOrder = document.getElementById('org-auto-initial-order').checked;
+          const newId = 'DL-' + String(Date.now()).slice(-4);
+
+          appState.dealerships.push({
+            id: newId,
+            parentId: parentId || null,
+            parentType: parentType || null,
+            name,
+            region
+          });
+
+          if (createInitialOrder) {
+            const m = computeMetrics();
+            if (DEALER_INITIAL_SETS > m.remainingSets) {
+              showToast(`잔여 재고(${formatSets(m.remainingSets)}) 부족으로 초기 50세트 출고는 건너뛰었습니다.`, 'warning');
+            } else {
+              const serialStart = m.nextSerialStart;
+              const serialEnd = serialStart + DEALER_INITIAL_SETS - 1;
+              appState.orders.push({
+                id: 'ORD-' + String(Date.now()).slice(-5),
+                date: new Date().toISOString().slice(0, 10),
+                orgId: newId,
+                orgName: name,
+                role: 'DEALERSHIP',
+                sets: DEALER_INITIAL_SETS,
+                unitPrice: DEALER_UNIT_PRICE,
+                totalAmount: DEALER_INITIAL_AMOUNT,
+                serialStart,
+                serialEnd,
+                status: '정상출고',
+                memo: parentId ? `${parentName} 하부 대리점 50세트(8,250,000원)` : '대리점 초기 50세트(8,250,000원)'
+              });
+            }
+          }
+
+          const prices = getPriceTable();
+          if (parentId) {
+            showToast(
+              `하부 대리점 '${name}' 등록 완료! 상위(${parentName}) 보너스 ${formatKRW(prices.bonusNet)} 산정`,
+              'success'
+            );
+          } else {
+            showToast(`대리점 '${name}' 등록 완료(165,000원 × 50세트 = 8,250,000원).`, 'success');
+          }
+        }
+
+        document.getElementById('org-name').value = '';
+        document.getElementById('org-region').value = '';
+        saveState();
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        showToast('조직 등록 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function deleteOrg(role, id) {
+      if (role === 'BRANCH') {
+        appState.branches = appState.branches.filter((b) => b.id !== id);
+        appState.wholesalers.forEach((w) => {
+          if (w.branchId === id) w.branchId = null;
+        });
+      } else if (role === 'WHOLESALER') {
+        appState.wholesalers = appState.wholesalers.filter((w) => w.id !== id);
+        appState.dealerships.forEach((d) => {
+          if (d.parentId === id) d.parentId = null;
+        });
+      } else if (role === 'DEALERSHIP') {
+        appState.dealerships = appState.dealerships.filter((d) => d.id !== id);
+        appState.dealerships.forEach((d) => {
+          if (d.parentId === id) d.parentId = null;
+        });
+      }
+      saveState();
+      renderAll();
+      showToast('조직 정보가 삭제되었습니다.', 'info');
+    }
+
+    function renderOrg() {
+      document.getElementById('promo-basis-mode').value = appState.promoBasisMode;
+      const badge = document.getElementById('org-counts-badge');
+      badge.textContent = `지사 ${appState.branches.length} · 총판 ${appState.wholesalers.length} · 대리점 ${appState.dealerships.length}`;
+
+      const treeEl = document.getElementById('org-tree-container');
+
+      const branchCardsHtml = appState.branches
+        .map((br) => {
+          const brStatus = evaluateOrgEffectiveStatus(br.id, 'BRANCH');
+          const childWholesalers = appState.wholesalers.filter((w) => w.branchId === br.id);
+          const wsCount = childWholesalers.length;
+          const progressPct = Math.min(100, (wsCount / BRANCH_REQUIRED_WHOLESALERS) * 100);
+          const isQualified = wsCount >= BRANCH_REQUIRED_WHOLESALERS;
+
+          const wsListHtml = childWholesalers
+            .map((ws) => {
+              const wsStatus = evaluateOrgEffectiveStatus(ws.id, 'WHOLESALER');
+              const childDealers = appState.dealerships.filter((d) => d.parentId === ws.id);
+
+              const dealersHtml = childDealers
+                .map((dl) => {
+                  const dlStatus = evaluateOrgEffectiveStatus(dl.id, 'DEALERSHIP');
+                  const subDealers = appState.dealerships.filter((sd) => sd.parentId === dl.id);
+                  return `
+                    <li class="rounded-lg bg-slate-50 border border-slate-200/80 p-2 space-y-1">
+                      <div class="flex items-center justify-between text-xs flex-wrap gap-1">
+                        <span class="text-slate-800">
+                          └ <strong class="font-semibold">${dl.name}</strong>
+                          <span class="text-slate-400">(${dl.region})</span>
+                          · <span class="text-blue-700 font-semibold">${dlStatus.rankLabel} ${formatKRW(dlStatus.unitPrice)}</span>
+                        </span>
+                        <span class="font-semibold text-slate-700">
+                          누적 ${formatKRW(dlStatus.cumulativeAmount)} · 하부 ${dlStatus.downlineDealerCount}곳 (보너스 ${formatKRW(dlStatus.netBonusEarned)})
+                        </span>
+                      </div>
+                      ${
+                        subDealers.length > 0
+                          ? `<div class="pl-4 text-[11px] text-emerald-800">하부 대리점: ${subDealers.map((s) => s.name).join(', ')}</div>`
+                          : ''
+                      }
+                    </li>
+                  `;
+                })
+                .join('');
+
+              return `
+                <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <span class="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 mr-1.5">${wsStatus.rankLabel}</span>
+                      <span class="text-sm font-bold text-slate-900">${ws.name}</span>
+                      <span class="text-xs text-slate-500 ml-1">· ${ws.region}</span>
+                    </div>
+                    <div class="text-xs font-bold text-slate-800">
+                      출고가 ${formatKRW(wsStatus.unitPrice)} · 누적 ${formatKRW(wsStatus.cumulativeAmount)}
+                    </div>
+                  </div>
+                  ${dealersHtml ? `<ul class="space-y-1.5 pl-1">${dealersHtml}</ul>` : `<p class="text-[11px] text-slate-400 pl-3">소속 대리점 없음</p>`}
+                </div>
+              `;
+            })
+            .join('');
+
+          return `
+            <div class="rounded-2xl border ${isQualified ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200 bg-slate-50/50'} p-4 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900">지사</span>
+                    <h4 class="text-base font-extrabold text-slate-900">${br.name}</h4>
+                    <span class="text-xs text-slate-500">(${br.region})</span>
+                  </div>
+                  <p class="text-xs text-slate-600 mt-1">
+                    총판 달성: <strong>${wsCount} / ${BRANCH_REQUIRED_WHOLESALERS}개</strong>
+                    · 현재 적용 출고가: <strong>${formatKRW(brStatus.unitPrice)}</strong>
+                  </p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isQualified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'} self-start sm:self-auto">
+                  ${isQualified ? '✓ 지사 30% 매입 특전 활성' : `총판 ${Math.max(0, BRANCH_REQUIRED_WHOLESALERS - wsCount)}개 추가 시 30%(99,000원)`}
+                </span>
+              </div>
+
+              <div class="w-full bg-slate-200/80 rounded-full h-2 overflow-hidden">
+                <div class="${isQualified ? 'bg-emerald-600' : 'bg-indigo-600'} h-2 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+              </div>
+
+              <div class="space-y-2.5 pt-1">
+                ${wsListHtml || `<p class="text-xs text-slate-400">배정된 총판이 아직 없습니다.</p>`}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const unassignedWs = appState.wholesalers.filter((w) => !w.branchId);
+      const unassignedDealers = appState.dealerships.filter((d) => !d.parentId);
+
+      const extraHtml =
+        unassignedWs.length > 0 || unassignedDealers.length > 0
+          ? `
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 space-y-2">
+              <h4 class="text-sm font-bold text-slate-700">지사 미배정 총판 및 상위 미지정 대리점</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${unassignedWs
+                  .map((w) => {
+                    const st = evaluateOrgEffectiveStatus(w.id, 'WHOLESALER');
+                    return `
+                      <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+                        <div>
+                          <div class="font-bold text-slate-900">${w.name}</div>
+                          <div class="text-slate-500">${st.rankLabel} · ${formatKRW(st.unitPrice)}</div>
+                        </div>
+                        <div class="font-bold text-amber-800">${formatKRW(st.cumulativeAmount)}</div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+                ${unassignedDealers
+                  .map((d) => {
+                    const st = evaluateOrgEffectiveStatus(d.id, 'DEALERSHIP');
+                    return `
+                      <div class="bg-white rounded-xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+                        <div>
+                          <div class="font-bold text-slate-900">${d.name}</div>
+                          <div class="text-slate-500">${st.rankLabel} · ${formatKRW(st.unitPrice)}</div>
+                        </div>
+                        <div class="font-bold text-blue-800">${formatKRW(st.cumulativeAmount)}</div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `
+          : '';
+
+      treeEl.innerHTML = branchCardsHtml + extraHtml;
+
+      // 전체 조직 테이블
+      const flatRows = [];
+      appState.branches.forEach((b) => {
+        const st = evaluateOrgEffectiveStatus(b.id, 'BRANCH');
+        flatRows.push({ id: b.id, baseRole: 'BRANCH', name: b.name, parent: '본사', region: b.region, st });
+      });
+      appState.wholesalers.forEach((w) => {
+        const st = evaluateOrgEffectiveStatus(w.id, 'WHOLESALER');
+        const parentBr = appState.branches.find((b) => b.id === w.branchId);
+        flatRows.push({
+          id: w.id,
+          baseRole: 'WHOLESALER',
+          name: w.name,
+          parent: parentBr ? parentBr.name : '지사 미배정',
+          region: w.region,
+          st
+        });
+      });
+      appState.dealerships.forEach((d) => {
+        const st = evaluateOrgEffectiveStatus(d.id, 'DEALERSHIP');
+        const parentObj =
+          d.parentType === 'DEALERSHIP'
+            ? appState.dealerships.find((x) => x.id === d.parentId)
+            : appState.wholesalers.find((x) => x.id === d.parentId);
+        flatRows.push({
+          id: d.id,
+          baseRole: 'DEALERSHIP',
+          name: d.name,
+          parent: parentObj ? parentObj.name : '상위 미지정',
+          region: d.region,
+          st
+        });
+      });
+
+      const flatBody = document.getElementById('org-flat-table');
+      flatBody.innerHTML = flatRows
+        .map(
+          (r) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-2.5 px-3 whitespace-nowrap">${roleBadgeHtml(r.st.effectiveRole)}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-900">${r.name}</td>
+          <td class="py-2.5 px-3 text-slate-600">${r.parent}</td>
+          <td class="py-2.5 px-3 text-slate-500">${r.region}</td>
+          <td class="py-2.5 px-3 text-right font-semibold">${formatSets(r.st.cumulativeSets)}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${formatKRW(r.st.cumulativeAmount)} (${formatKRW(r.st.unitPrice)})</td>
+          <td class="py-2.5 px-3 text-center">
+            <button
+              type="button"
+              onclick="deleteOrg('${r.baseRole}', '${r.id}')"
+              class="text-xs text-rose-600 hover:text-rose-800 font-semibold px-2 py-1 rounded hover:bg-rose-50 cursor-pointer"
+            >
+              삭제
+            </button>
+          </td>
+        </tr>
+      `
+        )
+        .join('');
+    }
+
+    // =========================================================================
+    // 6. 발주·출고 & 시리얼 추적 렌더링 및 등록
+    // =========================================================================
+    function populateOrderOrgSelect() {
+      const sel = document.getElementById('order-org');
+      const currentVal = sel.value;
+
+      const options = [];
+      appState.dealerships.forEach((d) => {
+        const st = evaluateOrgEffectiveStatus(d.id, 'DEALERSHIP');
+        options.push({
+          value: `DEALERSHIP|${d.id}|${d.name}|${st.unitPrice}`,
+          label: `[대리점] ${d.name} · 현재단가 ${formatKRW(st.unitPrice)}`,
+          defaultSets: DEALER_INITIAL_SETS
+        });
+      });
+      appState.wholesalers.forEach((w) => {
+        const st = evaluateOrgEffectiveStatus(w.id, 'WHOLESALER');
+        options.push({
+          value: `WHOLESALER|${w.id}|${w.name}|${st.unitPrice}`,
+          label: `[총판] ${w.name} · 현재단가 ${formatKRW(st.unitPrice)}`,
+          defaultSets: 200
+        });
+      });
+      appState.branches.forEach((b) => {
+        const st = evaluateOrgEffectiveStatus(b.id, 'BRANCH');
+        options.push({
+          value: `BRANCH|${b.id}|${b.name}|${st.unitPrice}`,
+          label: `[지사] ${b.name} · 현재단가 ${formatKRW(st.unitPrice)}`,
+          defaultSets: 200
+        });
+      });
+
+      sel.innerHTML = options.map((o) => `<option value="${o.value}">${o.label}</option>`).join('');
+      if (currentVal && options.some((o) => o.value === currentVal)) {
+        sel.value = currentVal;
+      } else if (options.length > 0) {
+        sel.value = options[0].value;
+      }
+      applyTierPresetFromOrg();
+    }
+
+    function applyTierPresetFromOrg() {
+      const val = document.getElementById('order-org').value || '';
+      const [role, , , unitPriceStr] = val.split('|');
+      const presetSel = document.getElementById('order-tier-preset');
+      const qtyInput = document.getElementById('order-qty');
+      const priceInput = document.getElementById('order-unit-price');
+
+      if (unitPriceStr) {
+        priceInput.value = Number(unitPriceStr);
+      }
+
+      if (presetSel.value !== 'CUSTOM') {
+        if (role === 'DEALERSHIP') {
+          presetSel.value = 'DEALERSHIP';
+          qtyInput.value = DEALER_INITIAL_SETS;
+        } else {
+          presetSel.value = 'WHOLESALER';
+          qtyInput.value = 200;
+        }
+      }
+      updateOrderAmountPreview();
+    }
+
+    function applyPresetValues() {
+      const preset = document.getElementById('order-tier-preset').value;
+      const qtyInput = document.getElementById('order-qty');
+      const priceInput = document.getElementById('order-unit-price');
+      const prices = getPriceTable();
+
+      if (preset === 'DEALERSHIP') {
+        qtyInput.value = DEALER_INITIAL_SETS;
+        priceInput.value = prices.dealerPrice;
+      } else if (preset === 'WHOLESALER') {
+        qtyInput.value = 200;
+        priceInput.value = prices.wholesalerPrice;
+      }
+      updateOrderAmountPreview();
+    }
+
+    function updateOrderAmountPreview() {
+      const m = computeMetrics();
+      const qty = Math.max(0, Number(document.getElementById('order-qty').value || 0));
+      const unitPrice = Math.max(0, Number(document.getElementById('order-unit-price').value || 0));
+      const total = qty * unitPrice;
+
+      const startSerial = m.nextSerialStart;
+      const endSerial = qty > 0 ? startSerial + qty - 1 : startSerial;
+      const afterStock = Math.max(0, m.remainingSets - qty);
+
+      document.getElementById('preview-order-total').textContent = formatKRW(total);
+      document.getElementById('preview-serial-range').textContent =
+        qty > 0 ? formatSerialRange(startSerial, endSerial) : '-';
+      document.getElementById('preview-after-stock').textContent = formatSets(afterStock);
+    }
+
+    function handleCreateOrder(e) {
+      e.preventDefault();
+      try {
+        const m = computeMetrics();
+        const orgRaw = document.getElementById('order-org').value;
+        if (!orgRaw) {
+          showToast('발주 대상 조직을 선택해주세요.', 'warning');
+          return;
+        }
+        const [baseRole, orgId, orgName] = orgRaw.split('|');
+        const sets = Number(document.getElementById('order-qty').value || 0);
+        const unitPrice = Number(document.getElementById('order-unit-price').value || DEALER_UNIT_PRICE);
+        const memo = document.getElementById('order-memo').value.trim() || '정기 출고';
+
+        if (sets <= 0) {
+          showToast('출고 세트 수는 1 이상이어야 합니다.', 'error');
+          return;
+        }
+        if (sets > m.remainingSets) {
+          showToast(`본사 잔여 재고(${formatSets(m.remainingSets)})를 초과할 수 없습니다.`, 'error');
+          return;
+        }
+
+        const beforeStatus = evaluateOrgEffectiveStatus(orgId, baseRole);
+        const serialStart = m.nextSerialStart;
+        const serialEnd = serialStart + sets - 1;
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        const newOrder = {
+          id: 'ORD-' + String(Date.now()).slice(-5),
+          date: todayStr,
+          orgId,
+          orgName,
+          role: beforeStatus.effectiveRole,
+          sets,
+          unitPrice,
+          totalAmount: sets * unitPrice,
+          serialStart,
+          serialEnd,
+          status: '정상출고',
+          memo
+        };
+
+        appState.orders.push(newOrder);
+        document.getElementById('order-memo').value = '';
+        saveState();
+        renderAll();
+
+        const afterStatus = evaluateOrgEffectiveStatus(orgId, baseRole);
+        if (beforeStatus.effectiveRole !== 'WHOLESALER' && afterStatus.effectiveRole === 'WHOLESALER') {
+          showToast(
+            `${orgName} 누적 3,300만 원 달성! 총판 승급(40% · ${formatKRW(afterStatus.unitPrice)}) 전환됨`,
+            'success'
+          );
+        } else {
+          showToast(
+            `${orgName}에 ${formatSets(sets)} 출고 및 시리얼(${formatSerialRange(serialStart, serialEnd)}) 배정 완료!`,
+            'success'
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('발주 처리 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    function cycleOrderStatus(orderId) {
+      const target = appState.orders.find((o) => o.id === orderId);
+      if (!target) return;
+      const sequence = ['정상출고', '온라인유통주의', '회수검토'];
+      const idx = sequence.indexOf(target.status);
+      target.status = sequence[(idx + 1) % sequence.length];
+      saveState();
+      renderAll();
+      showToast(
+        `[${target.orgName}] 상태가 '${target.status}'로 변경되었습니다.`,
+        target.status === '정상출고' ? 'info' : 'warning'
+      );
+    }
+
+    function renderOrdersTable() {
+      const query = (document.getElementById('order-search-input')?.value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('order-status-filter')?.value || 'ALL';
+      const tbody = document.getElementById('orders-full-table');
+      if (!tbody) return;
+
+      const filtered = [...appState.orders]
+        .reverse()
+        .filter((o) => {
+          if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+          if (!query) return true;
+          const serialText = formatSerialRange(o.serialStart, o.serialEnd).toLowerCase();
+          const rawRange = `${o.serialStart}~${o.serialEnd}`;
+          const numMatch =
+            !Number.isNaN(Number(query)) &&
+            Number(query) >= Number(o.serialStart) &&
+            Number(query) <= Number(o.serialEnd);
+          return (
+            (o.orgName || '').toLowerCase().includes(query) ||
+            (o.memo || '').toLowerCase().includes(query) ||
+            serialText.includes(query) ||
+            rawRange.includes(query) ||
+            numMatch
+          );
+        });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-400">검색 조건에 맞는 출고/시리얼 내역이 없습니다.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map(
+          (o) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-2.5 px-3 text-slate-600 whitespace-nowrap">${o.date}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold text-slate-900">${o.orgName}</div>
+            <div class="text-[11px] text-slate-400">${o.memo || ''}</div>
+          </td>
+          <td class="py-2.5 px-3 text-right font-semibold whitespace-nowrap">${formatSets(o.sets)}</td>
+          <td class="py-2.5 px-3 text-right font-semibold text-slate-800 whitespace-nowrap">${formatKRW(o.totalAmount)}</td>
+          <td class="py-2.5 px-3 font-mono text-xs text-indigo-700 whitespace-nowrap">${formatSerialRange(o.serialStart, o.serialEnd)}</td>
+          <td class="py-2.5 px-3 whitespace-nowrap">${statusBadgeHtml(o.status)}</td>
+          <td class="py-2.5 px-3 text-center whitespace-nowrap">
+            <button
+              type="button"
+              onclick="cycleOrderStatus('${o.id}')"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition"
+              title="상태 변경(정상출고 → 온라인유통주의 → 회수검토)"
+            >
+              상태 전환
+            </button>
+          </td>
+        </tr>
+      `
+        )
+        .join('');
+    }
+
+    // =========================================================================
+    // 7. 정산 & 보너스 시뮬레이터 렌더링
+    // =========================================================================
+    function syncSimInputsFromState() {
+      document.getElementById('sim-retail-price').value = appState.retailPrice;
+      document.getElementById('sim-wholesaler-rate').value = appState.wholesalerRatioPct;
+      document.getElementById('sim-branch-rate').value = appState.branchRatioPct;
+      document.getElementById('sim-bonus-net').value = appState.bonusNetAmount;
+    }
+
+    function resetSimParams() {
+      appState.retailPrice = BASE_MSRP;
+      appState.wholesalerRatioPct = 40;
+      appState.branchRatioPct = 30;
+      appState.bonusNetAmount = DOWNLINE_BONUS_NET;
+      saveState();
+      syncSimInputsFromState();
+      renderAll();
+      showToast('확정 단가(330,000원 기준 40%/30%) 및 보너스(742,500원)로 복원되었습니다.', 'info');
+    }
+
+    function renderCommissionSim() {
+      const retailPrice = Math.max(0, Number(document.getElementById('sim-retail-price')?.value ?? appState.retailPrice));
+      const wRatioPct = Math.max(0, Number(document.getElementById('sim-wholesaler-rate')?.value ?? appState.wholesalerRatioPct));
+      const bRatioPct = Math.max(0, Number(document.getElementById('sim-branch-rate')?.value ?? appState.branchRatioPct));
+      const bonusNet = Math.max(0, Number(document.getElementById('sim-bonus-net')?.value ?? appState.bonusNetAmount));
+
+      appState.retailPrice = retailPrice;
+      appState.wholesalerRatioPct = wRatioPct;
+      appState.branchRatioPct = bRatioPct;
+      appState.bonusNetAmount = bonusNet;
+      saveState();
+
+      const prices = getPriceTable();
+      const m = computeMetrics();
+
+      const actualNet = Math.max(0, m.grossRevenue - m.totalBonusNet);
+      document.getElementById('sim-actual-sets').textContent = formatSets(m.shippedSets);
+      document.getElementById('sim-actual-gross').textContent = formatKRW(m.grossRevenue);
+      document.getElementById('sim-actual-bonus').textContent = formatKRW(m.totalBonusNet);
+      document.getElementById('sim-active-prices').textContent =
+        `${formatKRW(prices.dealerPrice)} / ${formatKRW(prices.wholesalerPrice)} / ${formatKRW(prices.branchPrice)}`;
+      document.getElementById('sim-actual-net').textContent = formatKRW(actualNet);
+
+      const fullMsrp = TOTAL_INITIAL_STOCK * prices.retail;
+      const fullDealer = TOTAL_INITIAL_STOCK * prices.dealerPrice;
+      const fullWholesaler = TOTAL_INITIAL_STOCK * prices.wholesalerPrice;
+      const fullBranch = TOTAL_INITIAL_STOCK * prices.branchPrice;
+      const fullWholesalersCount = Math.ceil(TOTAL_INITIAL_STOCK / 200);
+      const fullBranchesCount = Math.ceil(fullWholesalersCount / BRANCH_REQUIRED_WHOLESALERS);
+
+      document.getElementById('sim-full-msrp').textContent = formatKRW(fullMsrp);
+      document.getElementById('sim-full-dealer').textContent = formatKRW(fullDealer);
+      document.getElementById('sim-full-wholesaler').textContent = formatKRW(fullWholesaler);
+      document.getElementById('sim-full-branch').textContent = formatKRW(fullBranch);
+      document.getElementById('sim-full-equiv').textContent =
+        `${fullWholesalersCount.toLocaleString('ko-KR')}총판 · ${fullBranchesCount.toLocaleString('ko-KR')}지사`;
+
+      const allOrgs = [
+        ...appState.branches.map((b) => ({ id: b.id, name: b.name, baseRole: 'BRANCH' })),
+        ...appState.wholesalers.map((w) => ({ id: w.id, name: w.name, baseRole: 'WHOLESALER' })),
+        ...appState.dealerships.map((d) => ({ id: d.id, name: d.name, baseRole: 'DEALERSHIP' }))
+      ];
+
+      const ledgerBody = document.getElementById('commission-ledger-table');
+      ledgerBody.innerHTML = allOrgs
+        .map((org) => {
+          const st = evaluateOrgEffectiveStatus(org.id, org.baseRole);
+          return `
+            <tr class="hover:bg-slate-50/70">
+              <td class="py-2.5 px-3 font-semibold text-slate-900">${org.name}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                ${roleBadgeHtml(st.effectiveRole)}
+                <span class="text-xs text-slate-600 ml-1">${st.rankLabel} · <strong>${formatKRW(st.unitPrice)}</strong></span>
+              </td>
+              <td class="py-2.5 px-3 text-right font-semibold">${formatSets(st.cumulativeSets)}</td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${formatKRW(st.cumulativeAmount)}</td>
+              <td class="py-2.5 px-3 text-center font-semibold text-slate-700">${st.downlineDealerCount}개</td>
+              <td class="py-2.5 px-3 text-right font-bold text-emerald-700">${formatKRW(st.netBonusEarned)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 8. 전체 화면 갱신 및 초기화
+    // =========================================================================
+    function renderAll() {
+      renderDashboard();
+      renderOrg();
+      populateOrderOrgSelect();
+      updateOrderAmountPreview();
+      renderOrdersTable();
+      renderCommissionSim();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      syncSimInputsFromState();
+      switchTab(appState.activeTab || 'dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
